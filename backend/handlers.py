@@ -5,13 +5,11 @@ from backend.sales_ai.battlecards import generate_battlecard
 from backend.sales_ai.analyze_message import analyze_message
 from backend.sales_ai.analyze_call import analyze_call
 
+from backend.roteamento import extrair_intencao, deve_ignorar_evento
+
 from openai import OpenAI
-import json
 
 cliente = OpenAI()
-
-INTENTS_VALIDOS = ["reply", "battlecard", "analyze", "call"]
-
 
 def classificar_intencao(texto):
 
@@ -48,21 +46,8 @@ Mensagem:
     print("\n[SAÍDA BRUTA DO CLASSIFICADOR]")
     print(conteudo)
 
-    try:
-
-        dados = json.loads(conteudo)
-        intent = dados.get("intent", "analyze")
-
-        if intent not in INTENTS_VALIDOS:
-            print("Intent inválido retornado. Usando fallback analyze.")
-            intent = "analyze"
-
-        return intent, resposta.usage.total_tokens
-
-    except Exception as erro:
-
-        print("Erro ao interpretar JSON:", erro)
-        return "analyze", resposta.usage.total_tokens
+    intent = extrair_intencao(conteudo)
+    return intent, resposta.usage.total_tokens
 
 
 @app.event("message")
@@ -70,13 +55,10 @@ def tratar_mensagem(body, say):
 
     evento = body.get("event", {})
 
-    if evento.get("subtype") == "bot_message":
+    if deve_ignorar_evento(evento):
         return
 
-    texto = evento.get("text", "").strip()
-
-    if not texto:
-        return
+    texto = evento["text"].strip()
 
     try:
 
